@@ -9,9 +9,9 @@ import { b64EncodeArrayBuffer } from '../../utils/encoding.js';
 import {
   CoopError,
   ErrorType,
+  isCoopErrorOfType,
   makeBadRequestError,
   type ErrorInstanceData,
-  isCoopErrorOfType,
 } from '../../utils/errors.js';
 import { WEEK_MS } from '../../utils/time.js';
 import {
@@ -33,6 +33,10 @@ import {
   validateOrgUpdatePatch,
   type OrgValidationFailure,
 } from './orgValidation.js';
+import {
+  kyselyUserListByOrg,
+  type GraphQLUserParent,
+} from './userKyselyPersistence.js';
 
 class OrgAPI {
   constructor(
@@ -47,7 +51,6 @@ class OrgAPI {
     private readonly orgSettingsService: Dependencies['OrgSettingsService'],
     private readonly manualReviewToolService: Dependencies['ManualReviewToolService'],
     private readonly kysely: Dependencies['KyselyPg'],
-    private readonly sequelize: Dependencies['Sequelize'],
   ) {}
 
   async createOrg(params: GQLMutationCreateOrgArgs) {
@@ -84,7 +87,7 @@ class OrgAPI {
       id,
       'Main API Key',
       'Primary API key for organization',
-      null
+      null,
     );
 
     // TODO: if org fails to save later, delete orphaned signing key pair
@@ -153,7 +156,10 @@ class OrgAPI {
     } catch (error: unknown) {
       // Even if email fails, return the token so it can be copied
       // eslint-disable-next-line no-console
-      console.warn('Failed to send invite email, but token was created:', error);
+      console.warn(
+        'Failed to send invite email, but token was created:',
+        error,
+      );
     }
     return token;
   }
@@ -242,19 +248,12 @@ class OrgAPI {
     return updated;
   }
 
-  /**
-   * Legacy GraphQL `ContentType` parents still use Sequelize `getActions` on
-   * item types; load them from the ORM until item types are fully migrated.
-   */
-  async getSequelizeContentTypesForOrg(orgId: string) {
-    return this.sequelize.ItemType.findAll({
-      where: { orgId },
-    });
+  async getContentTypesForOrg(orgId: string) {
+    return this.moderationConfigService.getItemTypes({ orgId });
   }
 
-  /** GraphQL `Org.users` / permission filters still use Sequelize `User` models. */
-  async getOrgUsersForGraphQL(orgId: string) {
-    return this.sequelize.User.findAll({ where: { orgId } });
+  async getOrgUsersForGraphQL(orgId: string): Promise<GraphQLUserParent[]> {
+    return kyselyUserListByOrg(this.kysely, orgId);
   }
 
   // TODO: ApiKeyService should maybe be its own dataSource,
@@ -280,9 +279,8 @@ class OrgAPI {
   async getPublicSigningKeyPem(orgId: string) {
     let key: CryptoKey;
     try {
-      key = await this.signingKeyPairService.getSignatureVerificationInfo(
-        orgId,
-      );
+      key =
+        await this.signingKeyPairService.getSignatureVerificationInfo(orgId);
     } catch (error) {
       if (isCoopErrorOfType(error, 'SigningKeyPairNotFound')) {
         key = await this.signingKeyPairService.createAndStoreSigningKeys(orgId);
@@ -378,7 +376,6 @@ export default inject(
     'OrgSettingsService',
     'ManualReviewToolService',
     'KyselyPg',
-    'Sequelize',
   ],
   OrgAPI,
 );

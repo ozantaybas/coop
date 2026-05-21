@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 import _ from 'lodash';
 
-import getBottle from '../iocContainer/index.js';
-import { type Dependencies } from '../iocContainer/index.js';
+import getBottle, { type Dependencies } from '../iocContainer/index.js';
 import { logErrorJson } from '../utils/logging.js';
 import { type WorkerOrJob } from '../workers_jobs/index.js';
 
@@ -70,6 +69,15 @@ process.on('uncaughtException', (err, _) => {
     error: err,
   });
   process.exit(1);
+});
+
+// Log but don't exit; a stray rejection shouldn't kill the worker.
+process.on('unhandledRejection', (reason) => {
+  // eslint-disable-next-line no-restricted-syntax
+  logErrorJson({
+    message: 'UnhandledRejection',
+    error: reason instanceof Error ? reason : new Error(String(reason)),
+  });
 });
 
 process.once('SIGTERM', onFinish);

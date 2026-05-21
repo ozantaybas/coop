@@ -3,6 +3,7 @@
 Instructions for AI coding agents working on Coop. `README.md` is for humans; this file is for machines. The nearest `AGENTS.md` to the edited file wins; explicit user prompts override everything.
 
 This file inherits from the ROOST community policy — read it once:
+
 - [ROOST community `AGENTS.md`](https://github.com/roostorg/community/blob/main/software-development-practices/agents.md) — pan-org agent rules (dependency approval, CI/CD approval, small diffs, PR standards).
 - [ROOST `CONTRIBUTING.md`](https://github.com/roostorg/.github/blob/main/CONTRIBUTING.md) — contribution standards (explainable, reviewable, digestible).
 
@@ -30,7 +31,7 @@ Reference files: `README.md` (getting started), `server/bin/README.md` (utility 
 
 ## Build and run
 
-Prerequisites: Node 24 (`.nvmrc`), Docker + Docker Compose v2, 16 GiB RAM recommended.
+Prerequisites: Node 24 (`.nvmrc`), Docker + Docker Compose v2, 8 GiB RAM recommended (running an instance requires 4 GiB, the rest will be used by development tools).
 
 ```bash
 # Start backing services (Postgres, ClickHouse, Scylla, Redis)
@@ -99,14 +100,14 @@ docker compose run --rm test
 
 Individual checks:
 
-| CI job | Local command |
-| --- | --- |
-| `check_generated_graphql` | `docker compose run --rm codegen-check` |
-| `check_api_server` (lint) | `docker compose run --rm backend npm run lint` |
-| `check_api_server` (build) | `docker compose run --rm backend npm run build` |
-| `run_frontend_checks_if_changed` (lint) | `docker compose run --rm client npm run lint` |
-| `run_frontend_checks_if_changed` (build) | `docker compose run --rm client npm run build` |
-| `check_api_server` (test) | `docker compose run --rm test` |
+| CI job                                   | Local command                                   |
+| ---------------------------------------- | ----------------------------------------------- |
+| `check_generated_graphql`                | `docker compose run --rm codegen-check`         |
+| `check_api_server` (lint)                | `docker compose run --rm backend npm run lint`  |
+| `check_api_server` (build)               | `docker compose run --rm backend npm run build` |
+| `run_frontend_checks_if_changed` (lint)  | `docker compose run --rm client npm run lint`   |
+| `run_frontend_checks_if_changed` (build) | `docker compose run --rm client npm run build`  |
+| `check_api_server` (test)                | `docker compose run --rm test`                  |
 
 Tear down:
 
@@ -176,7 +177,7 @@ Stop and get explicit human approval before:
 
 - Changing license headers, copyright notices, or any legal text (including `LICENSE`).
 - Modifying release, signing, or deploy workflows: `.github/workflows/publish-*.yaml`, production Dockerfiles (`Dockerfile`, `client/Dockerfile`), `docker-compose.yaml`, or `package.json` `"scripts"` that affect deployment.
-- Database migrations — anything added under `db/src/scripts/<service>/` runs against real data. Confirm schema design and rollback story with a maintainer.
+- Database migrations — anything added under `db/src/scripts/<service>/` runs against real data. Confirm schema design and rollback story with a maintainer ensure to use CURRENT_USER to support any user on postgres.
 - Deleting or renaming an existing GraphQL type or field — this breaks cached Apollo client state and any downstream consumer. Additive changes are usually safe; removals need a migration plan.
 - Rewiring `server/iocContainer` in a way that changes service lifecycles or startup order — cascading effects on tests and boot.
 - Auth, session, or request middleware (under `server/api.ts`) — security-sensitive; prefer a small, reviewable PR with explicit callouts.
@@ -186,9 +187,11 @@ Stop and get explicit human approval before:
 ## Commit attribution
 
 Agent-authored commits should include a `Co-Authored-By` trailer naming the agent, e.g.:
+
 ```
 Co-Authored-By: <agent-name>
 ```
+
 Coop is open source and contributions flow upstream; attribution matters for maintainer trust.
 
 ## Don't
